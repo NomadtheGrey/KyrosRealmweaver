@@ -13,6 +13,7 @@ A procedural terrain map generator that creates ASCII-based maps using Perlin No
 - Added dark mode support with theme toggle
 - Created legend panel showing terrain symbol meanings
 - Added export functionality to save maps as text files
+- Converted from Replit/Express to Cloudflare Workers (2026-11-30): the Express server is gone; the Worker serves the built client as static assets plus a small /api/presets API backed by KV. No database, no login, no secrets.
 
 ## User Preferences
 
@@ -28,15 +29,15 @@ Preferred communication style: Simple, everyday language.
 - **Build Tool**: Vite with path aliases (@/ for client/src, @shared/ for shared types)
 
 ### Backend Architecture
-- **Runtime**: Node.js with Express
-- **Language**: TypeScript (ESM modules)
-- **API Pattern**: RESTful endpoints under /api prefix
-- **Build**: esbuild for production bundling with selective dependency inlining
+- **Runtime**: Cloudflare Workers (worker/index.ts)
+- **Language**: TypeScript
+- **API Pattern**: RESTful endpoints under /api prefix — GET/POST/DELETE /api/presets only
+- **Build**: plain `vite build`; `wrangler deploy` ships the Worker + static assets
 
 ### Data Storage
-- **Schema Definition**: Drizzle ORM with Zod validation
-- **Current Storage**: In-memory storage (MemStorage class) with Map-based preset management
-- **Database Ready**: PostgreSQL configuration exists via drizzle.config.ts for future migration
+- **Presets**: one JSON document (key "presets") in the `kyrosrealmweaver-presets` KV namespace — a list of { id, name, parameters }. The three built-in presets (Classic Island, Volcanic Wasteland, Frozen Tundra) ship in worker/index.ts as the fallback when KV is empty.
+- **Old behaviour fixed by the move**: on Replit, user presets lived only in server memory (MemStorage) and evaporated on every restart/deploy. In KV they persist.
+- **Validation**: worker/index.ts hand-checks the same bounds as shared/schema.ts mapParametersSchema (width/height 16–128, terrainType enum, featureDensity enum, octaves 1–8, persistence 0.1–1, lacunarity 1–4, name 1–50 chars) without a zod dependency.
 
 ### Map Generation System
 - **Algorithm**: Custom Perlin Noise implementation (client-side, pure JavaScript)
@@ -45,7 +46,7 @@ Preferred communication style: Simple, everyday language.
 - **Connections**: Maps link between levels via stairs, portals, and cave entrances
 
 ### Key Design Patterns
-- **Shared Schema**: Types defined once in /shared/schema.ts, consumed by both frontend and backend
+- **Shared Schema**: Types defined once in /shared/schema.ts, consumed by the frontend (type-only imports) and mirrored by the Worker's hand-rolled validation
 - **Component Architecture**: Functional components with hooks, organized by feature (controls, display, navigation)
 - **Theme System**: Light/dark mode with CSS custom properties and ThemeProvider context
 
@@ -58,8 +59,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Data & State
 - **TanStack React Query**: Async state management and caching
-- **Zod**: Runtime schema validation (shared between client/server)
-- **Drizzle ORM**: Database toolkit with PostgreSQL dialect configured
+- **Zod**: Runtime schema validation (shared types; the Worker validates by hand)
 
 ### Styling
 - **Tailwind CSS**: Utility-first CSS framework
@@ -71,6 +71,5 @@ Preferred communication style: Simple, everyday language.
 - **JetBrains Mono**: ASCII map display (monospaced)
 
 ### Development
-- **Vite**: Development server with HMR
-- **tsx**: TypeScript execution for Node.js
-- **Replit plugins**: Error overlay, cartographer, dev banner (development only)
+- **Vite**: Build tool (`npm run build`); `npm run dev` is `wrangler dev`
+- **Wrangler**: Local dev server + deploys (`wrangler deploy`); the Workers Builds trigger is wired in the Cloudflare dashboard, main branch only

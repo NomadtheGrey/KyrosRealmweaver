@@ -1,0 +1,23 @@
+# KyrosRealmweaver on Cloudflare Workers
+#
+# The Replit/Express server is gone: the app is a client-side ASCII map
+# generator, so the Worker serves the built client as static assets plus
+# one small API (GET/POST/DELETE /api/presets) backed by KV. No
+# database, no login, no secrets.
+
+name = "kyrosrealmweaver"
+main = "worker/index.ts"
+compatibility_date = "2026-11-30"
+
+[assets]
+directory = "./dist/public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Saved map presets live here as one JSON document (key "presets"):
+# a list of { id, name, parameters }. The Presets panel reads them at
+# load time and saves new ones here — user presets no longer evaporate
+# on restart the way they did in the Replit server's memory store.
+[[kv_namespaces]]
+binding = "PRESETS"
+id = "2899fd98d5d64eeda801c4719ae432ae"
